@@ -21,8 +21,21 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
     private bool placedHere;
     private IReadOnlyList<Vector3?>? ours;
     private Job? job;
+    private Library? wiki;
+    private Library library = Library.None;
 
-    public Library Library { get; set; } = Library.None;
+    /// <summary>Set it to the wiki's sets; it gives those and your own.</summary>
+    public Library Library
+    {
+        get => library;
+        set
+        {
+            if (ReferenceEquals(wiki, value))
+                return;
+            wiki = value;
+            Combine();
+        }
+    }
 
     public string Status { get; private set; } = string.Empty;
 
@@ -38,13 +51,13 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
     {
         if (!settings.Choices.TryGetValue(spot.Key, out var title))
             return spot.Sets[0];
-        return title.Length == 0 ? null : spot.Sets.FirstOrDefault(s => s.Title == title) ?? spot.Sets[0];
+        return title.Length == 0 ? null : spot.Sets.FirstOrDefault(s => s.Choice == title) ?? spot.Sets[0];
     }
 
     /// <summary>Remembers the choice, and changes the marks now when it is for where you are.</summary>
     public void Choose(Spot spot, MarkSet? set)
     {
-        settings.Choices[spot.Key] = set?.Title ?? string.Empty;
+        settings.Choices[spot.Key] = set?.Choice ?? string.Empty;
         save();
         if (duty == 0 || Here?.Key != spot.Key)
             return;
@@ -58,7 +71,7 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
     {
         if (Here is null)
         {
-            Tell(duty == 0 ? "You are not in a duty." : "The wiki has no waymarks for this place.");
+            Tell(duty == 0 ? "You are not in a duty." : "There are no waymarks for this place yet.");
             return;
         }
 
@@ -85,6 +98,71 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
         handsOff = true;
         job = new Job(null, true);
     }
+
+    /// <summary>Keeps the marks on the ground, whoever put them there, and chooses them for this fight. False when nothing was saved.</summary>
+    public bool SaveNow(string name)
+    {
+        name = OwnSet.Tidy(name);
+        if (duty == 0 || game.Duty != duty || !game.Ready)
+        {
+            Tell("Waymarks can only be saved inside a duty.");
+            return false;
+        }
+
+        if (name.Length == 0)
+        {
+            Tell("Give the waymarks a name first.");
+            return false;
+        }
+
+        if (Library.For(duty).SelectMany(s => s.Sets).Any(s => s.Mine is not null && s.Title.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            Tell($"You already have a set called {name} here. Use another name, or delete that one first.");
+            return false;
+        }
+
+        var marks = game.Marks;
+        if (MarkSet.Empty(marks))
+        {
+            Tell("There are no waymarks on the ground to save.");
+            return false;
+        }
+
+        var made = OwnSet.From(duty, name, marks);
+        settings.Mine.Add(made);
+        Combine();
+        var spot = Library.For(duty).First(s => s.Sets.Any(o => ReferenceEquals(o.Mine, made)));
+        settings.Choices[spot.Key] = spot.Sets.First(o => ReferenceEquals(o.Mine, made)).Choice;
+        save();
+        Here = Find();
+        if (Here?.Key == spot.Key)
+            handled = spot.Key;
+        Tell(settings.Enabled ? $"Saved as {name}. These go up next time you enter this fight." : $"Saved as {name}, and picked for this fight.");
+        return true;
+    }
+
+    /// <summary>Forgets a set of your own. The marks on the ground stay as they are.</summary>
+    public void Delete(OwnSet set)
+    {
+        var spot = Library.For(set.Duty).FirstOrDefault(s => s.Sets.Any(o => ReferenceEquals(o.Mine, set)));
+        if (!settings.Mine.Remove(set))
+            return;
+        if (spot is not null && settings.Choices.GetValueOrDefault(spot.Key) == spot.Sets.First(o => ReferenceEquals(o.Mine, set)).Choice)
+            settings.Choices.Remove(spot.Key);
+        save();
+        Combine();
+        if (duty != 0 && game.Ready)
+        {
+            var before = Here?.Key;
+            Here = Find();
+            if (Here?.Key != before)
+                handled = Here?.Key;
+        }
+
+        Tell($"Deleted {set.Name}.");
+    }
+
+    private void Combine() => library = (wiki ?? Library.None).With(settings.Mine.Select(m => m.ToSet()).OfType<MarkSet>());
 
     /// <summary>Drops work that was not asked for by hand.</summary>
     public void Stop()

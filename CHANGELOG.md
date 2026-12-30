@@ -1,5 +1,13 @@
 # Pawmarks changelog
 
+## 0.2.0.0 — 30 December 2026
+
+- Save the waymarks on the ground under a name of your own, whoever put them there. Type a name and press "Save these".
+- Your saved sets are in the same dropdown as the wiki's, and the one you just saved is picked for that fight.
+- This also works in duties the wiki has no waymarks for.
+- "My saved waymarks" lists them all, with a button to delete each one.
+- New command: `/pawmarks save <name>`.
+
 ## 0.1.0.0 — 30 December 2026
 
 - First release: enter a raid and its waymarks from the FFXIVWaymarkPresets wiki go up by themselves.

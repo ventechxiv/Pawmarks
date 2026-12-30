@@ -1,4 +1,15 @@
-# Pawmarks in-game checks (0.1.0.0)
+# Pawmarks in-game checks
+
+## 0.2.0.0, not tried yet
+
+1. In a duty, move or place some waymarks, type a name and press "Save these". It joins the dropdown and is picked.
+2. Leave and enter again: the saved waymarks go up.
+3. Save waymarks someone else placed.
+4. Save some in a duty the wiki has none for, then enter it again.
+5. "My saved waymarks": delete one. The ground stays as it is.
+6. Restart the game: saved sets are still there.
+
+## 0.1.0.0
 
 2026-12-30: tried in game. Waymarks on entering, the dropdown and taking them down all work. Not reported: 5, 6 and 7.
 

@@ -2,7 +2,7 @@
   "Author": "ventechxiv",
   "Name": "Pawmarks",
   "Punchline": "Waymarks for your raid, up as you walk in.",
-  "Description": "Enter a raid and Pawmarks puts up its waymarks from Em-Six's public FFXIVWaymarkPresets wiki.\n\nWhen a fight has more than one set, pick another from the dropdown. Your choice is remembered for next time. One button takes the waymarks down.\n\nWaymarks are shown to your whole party. Pawmarks never replaces waymarks someone else has put up unless you pick a set yourself.\n\nCommands:\n/pawmarks - open the window\n/pawmarks place - put the waymarks up now\n/pawmarks clear - take them down\n/pawmarks on | off | update | changelog",
+  "Description": "Enter a raid and Pawmarks puts up its waymarks from Em-Six's public FFXIVWaymarkPresets wiki.\n\nWhen a fight has more than one set, pick another from the dropdown. Your choice is remembered for next time. One button takes the waymarks down.\n\nLike the ones your group uses? Save the waymarks on the ground under a name of your own, whoever put them there.\n\nWaymarks are shown to your whole party. Pawmarks never replaces waymarks someone else has put up unless you pick a set yourself.\n\nCommands:\n/pawmarks - open the window\n/pawmarks place - put the waymarks up now\n/pawmarks clear - take them down\n/pawmarks save <name> - save the waymarks on the ground\n/pawmarks on | off | update | changelog",
   "ApplicableVersion": "any",
   "Tags": [ "waymarks", "raid", "markers", "strategy" ]
 }

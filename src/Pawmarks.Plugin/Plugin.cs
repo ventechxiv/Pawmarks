@@ -51,7 +51,7 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.OpenMainUi += OpenMain;
         pi.UiBuilder.OpenConfigUi += OpenMain;
         framework.Update += OnUpdate;
-        commands.AddHandler(Command, new CommandInfo(OnCommand) { HelpMessage = "Open Pawmarks. Also: place · clear · on · off · update · changelog" });
+        commands.AddHandler(Command, new CommandInfo(OnCommand) { HelpMessage = "Open Pawmarks. Also: place · clear · save <name> · on · off · update · changelog" });
         whatsNew.ShowIfUpdated(version);
     }
 
@@ -98,7 +98,14 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnCommand(string command, string args) => guard.Run("command", () =>
     {
-        switch (args.Trim().ToLowerInvariant())
+        args = args.Trim();
+        if (args.Equals("save", StringComparison.OrdinalIgnoreCase) || args.StartsWith("save ", StringComparison.OrdinalIgnoreCase))
+        {
+            placer.SaveNow(args[4..]);
+            return;
+        }
+
+        switch (args.ToLowerInvariant())
         {
             case "":
                 main.Toggle();
@@ -128,7 +135,7 @@ public sealed class Plugin : IDalamudPlugin
                 whatsNew.ShowAll();
                 break;
             default:
-                Say("Try /pawmarks, /pawmarks place, /pawmarks clear, /pawmarks on, /pawmarks off, /pawmarks update or /pawmarks changelog.");
+                Say("Try /pawmarks, /pawmarks place, /pawmarks clear, /pawmarks save <name>, /pawmarks on, /pawmarks off, /pawmarks update or /pawmarks changelog.");
                 break;
         }
     });

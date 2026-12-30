@@ -38,6 +38,9 @@ public interface ISettings
 {
     bool Enabled { get; }
 
-    /// <summary>Chosen set title by <see cref="Spot.Key"/>; empty means no waymarks there.</summary>
+    /// <summary>Chosen <see cref="MarkSet.Choice"/> by <see cref="Spot.Key"/>; empty means no waymarks there.</summary>
     Dictionary<string, string> Choices { get; }
+
+    /// <summary>Sets saved from the ground.</summary>
+    List<OwnSet> Mine { get; }
 }

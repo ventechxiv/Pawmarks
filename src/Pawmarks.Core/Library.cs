@@ -14,7 +14,7 @@ public sealed class Library
         [980] = 979, // Another Aloalo Island
     };
 
-    public static readonly Library None = new([]);
+    public static readonly Library None = new(Enumerable.Empty<MarkSet>());
 
     private readonly Dictionary<ushort, IReadOnlyList<Spot>> duties;
 
@@ -24,11 +24,38 @@ public sealed class Library
         Total = duties.Values.Sum(d => d.Sum(s => s.Sets.Count));
     }
 
+    private Library(Dictionary<ushort, IReadOnlyList<Spot>> duties)
+    {
+        this.duties = duties;
+        Total = duties.Values.Sum(d => d.Sum(s => s.Sets.Count));
+    }
+
     public int Total { get; }
 
     public IEnumerable<ushort> Duties => duties.Keys;
 
     public IReadOnlyList<Spot> For(ushort duty) => duties.GetValueOrDefault(Shared(duty)) ?? [];
+
+    /// <summary>
+    /// The same library with your own sets added after the wiki's. The wiki's arenas keep their keys, so nothing chosen before is lost.
+    /// </summary>
+    public Library With(IEnumerable<MarkSet> own)
+    {
+        var all = new Dictionary<ushort, IReadOnlyList<Spot>>(duties);
+        foreach (var set in own)
+        {
+            var duty = Shared(set.Duty);
+            var spots = all.GetValueOrDefault(duty)?.ToList() ?? [];
+            var near = spots.Count == 0 ? null : spots.MinBy(s => s.Sets.Min(o => o.DistanceTo(set)));
+            if (near is not null && near.Sets.Any(o => o.DistanceTo(set) < SameArena))
+                spots[spots.IndexOf(near)] = near with { Sets = [.. near.Sets, set] };
+            else
+                spots.Add(new Spot(spots.Count == 0 ? $"{duty}" : $"{duty}|{set.Choice}", [set]));
+            all[duty] = spots;
+        }
+
+        return new Library(all);
+    }
 
     private static ushort Shared(ushort duty) => SharedWith.GetValueOrDefault(duty, duty);
 

@@ -5,6 +5,8 @@ Enter a raid and its waymarks go up by themselves, taken from Em-Six's public
 
 - **More than one set?** Pick another from the dropdown. Your choice is remembered per fight.
 - **Don't want them?** "Take them down" clears them for this duty; "No waymarks" in the dropdown keeps that fight without.
+- **Like the ones your group uses?** Type a name and press "Save these" to keep the waymarks on the ground, whoever put them
+  there. They join the dropdown for that fight, even when the wiki has none for it.
 - **Several bosses?** The next boss's waymarks go up as you get near it.
 - **Your party sees them too,** so waymarks someone else has put up are never replaced unless you pick a set yourself.
 - The game does not allow changing waymarks in combat. A pick made in combat goes up afterwards.
@@ -27,6 +29,7 @@ The wiki is read once a day from GitHub and kept on your PC. Nothing about you o
 | `/pawmarks` | Open the window |
 | `/pawmarks place` | Put the waymarks up now |
 | `/pawmarks clear` | Take them down |
+| `/pawmarks save <name>` | Save the waymarks on the ground under that name |
 | `/pawmarks on`, `off` | Switch the automatic part on or off |
 | `/pawmarks update` | Check the wiki now |
 | `/pawmarks changelog` | What's new |

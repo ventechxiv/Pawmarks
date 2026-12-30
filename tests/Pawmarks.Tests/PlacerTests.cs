@@ -18,6 +18,7 @@ public class PlacerTests
         public int Calls { get; private set; }
         public bool Enabled { get; set; } = true;
         public Dictionary<string, string> Choices { get; } = [];
+        public List<OwnSet> Mine { get; } = [];
 
         public Answer Place(MarkSet set)
         {
@@ -238,6 +239,109 @@ public class PlacerTests
         Assert.Equal(calls, game.Calls);
         Assert.False(placer.Busy);
         Assert.Single(said);
+    }
+
+    private static Vector3?[] Theirs(float x)
+    {
+        var marks = new Vector3?[8];
+        marks[0] = new(x, 0, 100);
+        marks[7] = new(x + 5, 1.5f, 90);
+        return marks;
+    }
+
+    [Fact]
+    public void Someone_elses_marks_can_be_saved_and_go_up_next_time()
+    {
+        game.Marks = Theirs(120);
+        game.Duty = 10;
+        Run();
+        Assert.True(placer.SaveNow("  My   group's  "));
+        Run();
+        Assert.Equal(0, game.Calls);
+        Assert.Equal(["First", "Second", "My group's"], placer.Here!.Sets.Select(s => s.Title));
+        game.Duty = 0;
+        Run();
+        game.Marks = new Vector3?[8];
+        game.Duty = 10;
+        Run();
+        Assert.True(MarkSet.Same(Theirs(120), game.Marks));
+    }
+
+    [Fact]
+    public void Marks_can_be_saved_where_the_wiki_has_none()
+    {
+        game.Marks = Theirs(120);
+        game.Duty = 99;
+        Run();
+        Assert.True(placer.SaveNow("Mine"));
+        game.Marks = new Vector3?[8];
+        Run();
+        Assert.Equal(0, game.Calls);
+        placer.PlaceNow();
+        Run();
+        Assert.Equal(120, A);
+
+        // The wiki adding sets for it later does not take the place of yours.
+        placer.Library = new Library(WikiParser.Sets("P", ParserTests.Block("Mine", ParserTests.Json(99, 100))));
+        Run();
+        Assert.NotNull(placer.Chosen(placer.Here!)!.Mine);
+    }
+
+    [Fact]
+    public void Nothing_is_saved_without_marks_a_new_name_or_a_duty()
+    {
+        Assert.False(placer.SaveNow("Mine"));
+        game.Duty = 99;
+        Run();
+        Assert.False(placer.SaveNow("Mine"));
+        game.Marks = Theirs(120);
+        Assert.False(placer.SaveNow("  "));
+        Assert.True(placer.SaveNow("Mine"));
+        Assert.False(placer.SaveNow("mine"));
+        Assert.Single(game.Mine);
+    }
+
+    [Fact]
+    public void Saving_far_from_the_wikis_arena_keeps_the_choice_made_there()
+    {
+        game.Choices["10"] = "Second";
+        game.Duty = 10;
+        Run();
+        game.Position = new(900, 0, 100);
+        game.Marks = Theirs(900);
+        Assert.True(placer.SaveNow("Last phase"));
+        Run();
+        Assert.Equal(900, A);
+        Assert.Equal("Second", placer.Chosen(placer.Library.For(10)[0])!.Title);
+        Assert.Equal("Last phase", placer.Chosen(placer.Here!)!.Title);
+    }
+
+    [Fact]
+    public void Deleting_leaves_the_ground_alone_and_goes_back_to_the_wikis_set()
+    {
+        game.Duty = 10;
+        Run();
+        game.Position = new(900, 0, 100);
+        game.Marks = Theirs(900);
+        placer.SaveNow("Far");
+        placer.PlaceNow();
+        Run();
+        var calls = game.Calls;
+        placer.Delete(game.Mine[0]);
+        Run();
+        Assert.Equal(calls, game.Calls);
+        Assert.Equal(900, A);
+        Assert.Empty(game.Mine);
+        Assert.Equal("First", placer.Chosen(placer.Here!)!.Title);
+    }
+
+    [Fact]
+    public void A_damaged_saved_set_is_skipped()
+    {
+        game.Mine.Add(new OwnSet { Duty = 10, Name = "Broken", Marks = [null, [1]] });
+        game.Mine.Add(new OwnSet { Duty = 10, Name = "Empty", Marks = new float[]?[8] });
+        placer.Library = Library.None;
+        Assert.Empty(placer.Library.For(10));
     }
 
     [Fact]

@@ -13,4 +13,5 @@ public sealed class Configuration : IPluginConfiguration, ISettings
     public bool ChatMessages { get; set; } = true;
     public string LastSeenChangelog { get; set; } = string.Empty;
     public Dictionary<string, string> Choices { get; set; } = [];
+    public List<OwnSet> Mine { get; set; } = [];
 }

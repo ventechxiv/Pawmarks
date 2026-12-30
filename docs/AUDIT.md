@@ -1,5 +1,16 @@
 # Pawmarks audit log
 
+## 0.2.0.0 (2026-12-30), saving waymarks from the ground; not tried in game yet
+
+Handled and tested:
+- A8 A saved set far from the wiki's arena would have changed the keys choices are remembered by. The wiki's keys now stay.
+- A9 A wiki set with the same name as a saved one can't be mistaken for it: saved choices are marked.
+- A10 Deleting a saved set does not change the ground, even when its arena goes with it.
+- A11 A damaged saved set in the settings file is skipped.
+
+Open:
+- A12 Saved sets work only in duties where the game allows its own waymark presets.
+
 ## 0.1.0.0 (2026-12-30), written before the in-game test, which passed the same day for one fight
 
 Checked outside the game: 29 tests; every one of the wiki's 160 sets is read; the plugin's own download code read all 160

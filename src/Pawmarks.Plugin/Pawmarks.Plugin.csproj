@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
 
   <PropertyGroup>
-    <Version>0.1.0.0</Version>
+    <Version>0.2.0.0</Version>
     <AssemblyName>Pawmarks</AssemblyName>
     <RootNamespace>Pawmarks.Plugin</RootNamespace>
     <Description>Puts up waymarks from the FFXIVWaymarkPresets wiki when you enter a raid.</Description>

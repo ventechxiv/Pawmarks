@@ -2,11 +2,17 @@ using System.Numerics;
 
 namespace Pawmarks.Core;
 
-/// <summary>One waymark set from the wiki. Marks are A, B, C, D, 1, 2, 3, 4; null means that mark is not used.</summary>
+/// <summary>One waymark set, from the wiki or saved by you. Marks are A, B, C, D, 1, 2, 3, 4; null means that mark is not used.</summary>
 public sealed record MarkSet(ushort Duty, string Title, string Notes, string? Picture, string Page, IReadOnlyList<Vector3?> Marks)
 {
     /// <summary>The name inside the set itself, used to tell apart sets under one heading.</summary>
     public string OwnName { get; init; } = string.Empty;
+
+    /// <summary>What it was made from when you saved it yourself; null for the wiki's sets.</summary>
+    public OwnSet? Mine { get; init; }
+
+    /// <summary>How a choice of this set is remembered. Yours are marked, so a wiki set of the same name is never mistaken for it.</summary>
+    public string Choice => Mine is null ? Title : "mine:" + Title;
 
     public const int Count = 8;
 
@@ -32,7 +38,7 @@ public sealed record MarkSet(ushort Duty, string Title, string Notes, string? Pi
     public static bool Empty(IReadOnlyList<Vector3?> marks) => marks.All(m => m is null);
 }
 
-/// <summary>One boss arena of a duty, with the sets to choose from there, in the wiki's order.</summary>
+/// <summary>One boss arena of a duty, with the sets to choose from there, the wiki's first and in its order.</summary>
 public sealed record Spot(string Key, IReadOnlyList<MarkSet> Sets)
 {
     public string Name => Sets[0].Title;

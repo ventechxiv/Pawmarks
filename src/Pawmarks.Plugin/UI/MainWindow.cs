@@ -22,6 +22,8 @@ internal sealed class MainWindow : Window
     private Library? listed;
     private List<(ushort Duty, string Name)> duties = [];
     private string search = string.Empty;
+    private string newName = string.Empty;
+    private OwnSet? deleting;
 
     public MainWindow(Configuration config, Placer placer, WikiService wiki, Func<ushort, string> dutyName, Version version, Action save, Action changelog, Action<Action> later)
         : base("Pawmarks###PawmarksMain")
@@ -45,6 +47,8 @@ internal sealed class MainWindow : Window
         ImGui.Spacing();
         if (ImGui.CollapsingHeader("Choose for other fights"))
             Others();
+        if (ImGui.CollapsingHeader("My saved waymarks"))
+            Mine();
         if (ImGui.CollapsingHeader("Settings"))
             Settings();
         ImGui.Spacing();
@@ -63,8 +67,11 @@ internal sealed class MainWindow : Window
         var spots = placer.Library.For(placer.Duty);
         if (spots.Count == 0)
         {
-            Theme.Hint("The wiki has no waymarks for this duty.");
+            Theme.Hint("The wiki has no waymarks for this duty. You can save your own below.");
             ClearButton();
+            if (placer.Status.Length > 0)
+                Wrapped(placer.Status);
+            SaveBox();
             return;
         }
 
@@ -80,12 +87,78 @@ internal sealed class MainWindow : Window
         ImGui.SameLine();
         ClearButton();
         if (placer.Status.Length > 0)
-            ImGui.TextWrapped(placer.Status);
+            Wrapped(placer.Status);
         else if (placer.Here is null)
             Theme.Hint("Waymarks go up when you get near a boss.");
 
         if (placer.Here is { } here && placer.Chosen(here) is { } set)
             About(set);
+        SaveBox();
+    }
+
+    private void SaveBox()
+    {
+        ImGui.Spacing();
+        var room = ImGui.CalcTextSize("Save these").X + (ImGui.GetStyle().FramePadding.X * 2) + ImGui.GetStyle().ItemSpacing.X;
+        ImGui.SetNextItemWidth(-room);
+        ImGui.InputTextWithHint("##newname", "Name for the waymarks on the ground", ref newName, OwnSet.LongestName);
+        ImGui.SameLine();
+        using (ImRaii.Disabled(string.IsNullOrWhiteSpace(newName)))
+        {
+            if (ImGui.Button("Save these"))
+            {
+                later(() =>
+                {
+                    if (placer.SaveNow(newName))
+                        newName = string.Empty;
+                });
+            }
+        }
+
+        Tip("Saves the waymarks on the ground now, whoever put them there, and picks them for this fight.");
+    }
+
+    private void Mine()
+    {
+        if (config.Mine.Count == 0)
+        {
+            Theme.Hint("None yet. In a duty, type a name and press Save these.");
+            return;
+        }
+
+        for (var i = 0; i < config.Mine.Count; i++)
+        {
+            var set = config.Mine[i];
+            using var id = ImRaii.PushId(i);
+            Wrapped($"{set.Name} - {dutyName(set.Duty)}");
+            if (!ReferenceEquals(deleting, set))
+            {
+                if (ImGui.SmallButton("Delete"))
+                    deleting = set;
+                continue;
+            }
+
+            ImGui.TextUnformatted("Delete it for good?");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Yes, delete"))
+            {
+                deleting = null;
+                later(() => placer.Delete(set));
+            }
+
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Keep it"))
+                deleting = null;
+        }
+    }
+
+    private static string Label(MarkSet set) => set.Mine is null ? set.Title : $"{set.Title} (saved by you)";
+
+    private static void Wrapped(string text)
+    {
+        ImGui.PushTextWrapPos(0);
+        ImGui.TextUnformatted(text);
+        ImGui.PopTextWrapPos();
     }
 
     private void ClearButton()
@@ -100,17 +173,18 @@ internal sealed class MainWindow : Window
         if (several)
         {
             var here = placer.Here?.Key == spot.Key;
-            ImGui.TextColored(here ? Theme.Good : Theme.Muted, here ? $"{spot.Name} (you are here)" : spot.Name);
+            using var color = ImRaii.PushColor(ImGuiCol.Text, here ? Theme.Good : Theme.Muted);
+            Wrapped(here ? $"{spot.Name} (you are here)" : spot.Name);
         }
 
         var chosen = placer.Chosen(spot);
         ImGui.SetNextItemWidth(-1);
-        using var combo = ImRaii.Combo($"##{spot.Key}", chosen?.Title ?? Nothing);
+        using var combo = ImRaii.Combo($"##{spot.Key}", chosen is null ? Nothing : Label(chosen));
         if (!combo)
             return;
         foreach (var set in spot.Sets)
         {
-            if (ImGui.Selectable(set.Title, ReferenceEquals(set, chosen)))
+            if (ImGui.Selectable(Label(set), ReferenceEquals(set, chosen)))
                 later(() => placer.Choose(spot, set));
             if (set.Notes.Length > 0)
                 Tip(set.Notes);
@@ -123,6 +197,8 @@ internal sealed class MainWindow : Window
 
     private static void About(MarkSet set)
     {
+        if (set.Mine is not null)
+            return;
         ImGui.Spacing();
         if (set.Notes.Length > 0)
             Theme.Hint(set.Notes);

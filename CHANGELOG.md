@@ -1,5 +1,14 @@
 # Pawmarks changelog
 
+## 0.2.1.0 — 31 December 2026
+
+- Your pick for a fight is no longer lost when the wiki adds to that fight or renames its sets.
+- If a set you picked is taken off the wiki, Pawmarks now says so.
+- A wiki update while you are in a duty no longer puts waymarks back up that were taken down.
+- When part of the wiki can't be reached, the window says so and it is tried again after 15 minutes instead of the next day.
+- In duties where the game doesn't allow waymark presets, the window says that instead of showing buttons that do nothing.
+- "Check the wiki now" can be used once a minute.
+
 ## 0.2.0.0 — 30 December 2026
 
 - Save the waymarks on the ground under a name of your own, whoever put them there. Type a name and press "Save these".

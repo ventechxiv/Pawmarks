@@ -20,8 +20,11 @@ public interface IGame
     /// <summary>A place with open ground between bosses, where marks only make sense once you are near one.</summary>
     bool WideOpen { get; }
 
-    /// <summary>Loaded in, and the game's own waymark presets work here.</summary>
+    /// <summary>Loaded in, and not in a cutscene.</summary>
     bool Ready { get; }
+
+    /// <summary>The game's own waymark presets work in this kind of duty. Only sure while <see cref="Ready"/>.</summary>
+    bool Allowed { get; }
 
     bool InCombat { get; }
 
@@ -38,7 +41,9 @@ public interface ISettings
 {
     bool Enabled { get; }
 
-    /// <summary>Chosen <see cref="MarkSet.Choice"/> by <see cref="Spot.Key"/>; empty means no waymarks there.</summary>
+    List<Pick> Picks { get; }
+
+    /// <summary>Choices as 0.2.0 kept them, by <see cref="Spot.Key"/>. Each is turned into a <see cref="Pick"/> once its arena is known.</summary>
     Dictionary<string, string> Choices { get; }
 
     /// <summary>Sets saved from the ground.</summary>

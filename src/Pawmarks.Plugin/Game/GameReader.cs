@@ -28,9 +28,11 @@ internal sealed unsafe class GameReader(ICondition condition, IObjectTable objec
 
     public bool WideOpen => Kind == WideOpenKind;
 
-    public bool Ready => objects.LocalPlayer is not null && MarkingController.Instance() is not null && Kind is >= FirstAllowed and <= WideOpenKind
+    public bool Ready => objects.LocalPlayer is not null && MarkingController.Instance() is not null
         && !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51]
         && !condition[ConditionFlag.OccupiedInCutSceneEvent] && !condition[ConditionFlag.DutyRecorderPlayback];
+
+    public bool Allowed => Kind is >= FirstAllowed and <= WideOpenKind;
 
     public bool InCombat => condition[ConditionFlag.InCombat];
 

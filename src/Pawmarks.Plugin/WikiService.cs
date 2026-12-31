@@ -9,8 +9,6 @@ namespace Pawmarks.Plugin;
 internal sealed class WikiService : IDisposable
 {
     private const string Raw = "https://raw.githubusercontent.com/wiki/Em-Six/FFXIVWaymarkPresets/";
-    private static readonly TimeSpan Fresh = TimeSpan.FromHours(20);
-    private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(15);
 
     private readonly string file;
     private readonly IPluginLog log;
@@ -37,14 +35,26 @@ internal sealed class WikiService : IDisposable
 
     public bool Busy => Volatile.Read(ref running) != 0;
 
-    /// <summary>Checks the wiki when the copy is a day old. Cheap to call often.</summary>
+    /// <summary>Whether a check asked for by hand may start now.</summary>
+    public bool MayAsk => !Busy && WikiTimes.MayAsk(lastTry, DateTime.UtcNow);
+
+    /// <summary>Checks the wiki when the copy is a day old or missing pages. Cheap to call often.</summary>
     public void Tick(DateTime now)
     {
-        if (!Busy && now - (cache?.Checked ?? DateTime.MinValue) > Fresh && now - lastTry > RetryAfter)
+        if (!Busy && WikiTimes.Due(cache, lastTry, now))
             Start(false);
     }
 
-    public void Refresh() => Start(false);
+    /// <summary>Checks now if it may, and says what it did.</summary>
+    public string Refresh()
+    {
+        if (Busy)
+            return "Already checking the wiki.";
+        if (!MayAsk)
+            return "The wiki was checked a moment ago. Try again in a minute.";
+        Start(false);
+        return "Checking the wiki.";
+    }
 
     public void Dispose()
     {
@@ -116,7 +126,8 @@ internal sealed class WikiService : IDisposable
     {
         cache = from;
         library = made;
-        status = $"{made.Total} waymark sets from the wiki, checked {When()}.";
+        status = $"{made.Total} waymark sets from the wiki, checked {When()}."
+            + (from.Failed == 0 ? string.Empty : $" {from.Failed} of its pages could not be reached, so some fights may be missing or out of date. They will be tried again soon.");
     }
 
     private string When() => cache is null ? "earlier" : cache.Checked.ToLocalTime().ToString("d MMM, HH:mm");

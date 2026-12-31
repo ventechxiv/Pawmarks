@@ -10,13 +10,14 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
     private static readonly TimeSpan Between = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan Reply = TimeSpan.FromSeconds(3);
     private const int MostTries = 4;
+    private const string NotHere = "The game does not allow waymark presets in this duty.";
     private const float Near = 100f;
     /// <summary>How much nearer another boss must be, so standing between two does not flip back and forth.</summary>
     private const float Closer = 10f;
 
     private ushort duty;
     private DateTime? readySince;
-    private string? handled;
+    private Spot? handled;
     private bool handsOff;
     private bool placedHere;
     private IReadOnlyList<Vector3?>? ours;
@@ -46,22 +47,51 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
 
     public bool Busy => job is not null;
 
+    /// <summary>In a duty of a kind where the game refuses presets.</summary>
+    public bool NotAllowed => duty != 0 && game.Ready && !game.Allowed;
+
     /// <summary>The set to use there, or null for none.</summary>
     public MarkSet? Chosen(Spot spot)
     {
-        if (!settings.Choices.TryGetValue(spot.Key, out var title))
+        if (PickFor(spot) is not { } pick)
             return spot.Sets[0];
-        return title.Length == 0 ? null : spot.Sets.FirstOrDefault(s => s.Choice == title) ?? spot.Sets[0];
+        return pick.Choice.Length == 0 ? null : Match(spot, pick) ?? spot.Sets[0];
+    }
+
+    /// <summary>The name of the set picked there when it no longer exists, so the first one is used instead.</summary>
+    public string? Gone(Spot spot)
+        => PickFor(spot) is { Choice.Length: > 0 } pick && Match(spot, pick) is null ? pick.Choice : null;
+
+    private Pick? PickFor(Spot spot)
+    {
+        var place = Library.Shared(spot.Sets[0].Duty);
+        return settings.Picks.LastOrDefault(p => p is not null && Library.Shared(p.Duty) == place
+            && Stored.Unpack(p.Marks) is { } marks && Library.At(place, marks)?.Key == spot.Key);
+    }
+
+    /// <summary>The same marks count for more than the same name: that is what was picked.</summary>
+    private static MarkSet? Match(Spot spot, Pick pick)
+    {
+        var marks = Stored.Unpack(pick.Marks)!;
+        var same = spot.Sets.Where(s => MarkSet.Same(s.Marks, marks)).ToList();
+        return same.FirstOrDefault(s => s.Choice == pick.Choice) ?? same.FirstOrDefault() ?? spot.Sets.FirstOrDefault(s => s.Choice == pick.Choice);
+    }
+
+    private void Remember(Spot spot, MarkSet? set)
+    {
+        while (PickFor(spot) is { } old)
+            settings.Picks.Remove(old);
+        settings.Picks.Add(Pick.Of(spot, set));
     }
 
     /// <summary>Remembers the choice, and changes the marks now when it is for where you are.</summary>
     public void Choose(Spot spot, MarkSet? set)
     {
-        settings.Choices[spot.Key] = set?.Choice ?? string.Empty;
+        Remember(spot, set);
         save();
         if (duty == 0 || Here?.Key != spot.Key)
             return;
-        handled = spot.Key;
+        handled = Here;
         handsOff = false;
         job = new Job(set, true);
     }
@@ -69,6 +99,12 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
     /// <summary>Puts up the chosen set now, whatever is there.</summary>
     public void PlaceNow()
     {
+        if (NotAllowed)
+        {
+            Tell(NotHere);
+            return;
+        }
+
         if (Here is null)
         {
             Tell(duty == 0 ? "You are not in a duty." : "There are no waymarks for this place yet.");
@@ -81,7 +117,7 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
             return;
         }
 
-        handled = Here.Key;
+        handled = Here;
         handsOff = false;
         job = new Job(set, true);
     }
@@ -103,9 +139,9 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
     public bool SaveNow(string name)
     {
         name = OwnSet.Tidy(name);
-        if (duty == 0 || game.Duty != duty || !game.Ready)
+        if (duty == 0 || game.Duty != duty || !game.Ready || !game.Allowed)
         {
-            Tell("Waymarks can only be saved inside a duty.");
+            Tell(NotAllowed ? NotHere : duty == 0 ? "Waymarks can only be saved inside a duty." : "Wait until you have loaded in, then save again.");
             return false;
         }
 
@@ -132,11 +168,11 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
         settings.Mine.Add(made);
         Combine();
         var spot = Library.For(duty).First(s => s.Sets.Any(o => ReferenceEquals(o.Mine, made)));
-        settings.Choices[spot.Key] = spot.Sets.First(o => ReferenceEquals(o.Mine, made)).Choice;
+        Remember(spot, spot.Sets.First(o => ReferenceEquals(o.Mine, made)));
         save();
         Here = Find();
         if (Here?.Key == spot.Key)
-            handled = spot.Key;
+            handled = Here;
         Tell(settings.Enabled ? $"Saved as {name}. These go up next time you enter this fight." : $"Saved as {name}, and picked for this fight.");
         return true;
     }
@@ -147,22 +183,46 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
         var spot = Library.For(set.Duty).FirstOrDefault(s => s.Sets.Any(o => ReferenceEquals(o.Mine, set)));
         if (!settings.Mine.Remove(set))
             return;
-        if (spot is not null && settings.Choices.GetValueOrDefault(spot.Key) == spot.Sets.First(o => ReferenceEquals(o.Mine, set)).Choice)
-            settings.Choices.Remove(spot.Key);
+        if (spot is not null && PickFor(spot) is { } pick && ReferenceEquals(Match(spot, pick)?.Mine, set))
+            settings.Picks.Remove(pick);
         save();
         Combine();
-        if (duty != 0 && game.Ready)
-        {
-            var before = Here?.Key;
-            Here = Find();
-            if (Here?.Key != before)
-                handled = Here?.Key;
-        }
-
         Tell($"Deleted {set.Name}.");
     }
 
-    private void Combine() => library = (wiki ?? Library.None).With(settings.Mine.Select(m => m.ToSet()).OfType<MarkSet>());
+    private void Combine()
+    {
+        library = (wiki ?? Library.None).With(settings.Mine.Select(m => m.ToSet()).OfType<MarkSet>());
+        BringOver();
+        if (duty == 0)
+            return;
+
+        // The same place can have a new name now. Being there already must not count as arriving.
+        var (here, done) = (Here, handled);
+        Here = here is null ? null : Now(here) ?? Find();
+        handled = done is null ? null : done.Key == here?.Key ? Here : Now(done);
+    }
+
+    private Spot? Now(Spot old) => old.Sets.Select(s => Library.At(duty, s.Marks)).FirstOrDefault(s => s is not null);
+
+    /// <summary>Turns choices kept by 0.2.0 into picks, as soon as the wiki's sets are there to match them with.</summary>
+    private void BringOver()
+    {
+        var moved = false;
+        foreach (var (key, title) in settings.Choices.ToList())
+        {
+            if (!ushort.TryParse(key.Split('|')[0], out var place) || Library.For(place).FirstOrDefault(s => s.Key == key) is not { } spot)
+                continue;
+            var set = spot.Sets.FirstOrDefault(s => s.Choice == title);
+            if ((title.Length == 0 || set is not null) && PickFor(spot) is null)
+                settings.Picks.Add(Pick.Of(spot, set));
+            settings.Choices.Remove(key);
+            moved = true;
+        }
+
+        if (moved)
+            save();
+    }
 
     /// <summary>Drops work that was not asked for by hand.</summary>
     public void Stop()
@@ -180,6 +240,15 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
         if (!game.Ready)
         {
             readySince = null;
+            return;
+        }
+
+        if (!game.Allowed)
+        {
+            readySince = null;
+            if (job is not null)
+                Tell(NotHere);
+            job = null;
             return;
         }
 
@@ -225,11 +294,11 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
 
     private void Consider()
     {
-        if (!settings.Enabled || handsOff || Here is null || Here.Key == handled || game.InCombat)
+        if (!settings.Enabled || handsOff || Here is null || Here.Key == handled?.Key || game.InCombat)
             return;
         var marks = game.Marks;
         var free = MarkSet.Empty(marks) || (ours is not null && MarkSet.Same(marks, ours));
-        handled = Here.Key;
+        handled = Here;
         if (!free)
         {
             Tell("Waymarks were already up, so I left them. Pick a set to use yours instead.");
@@ -238,6 +307,8 @@ public sealed class Placer(IGame game, ISettings settings, Action save, Action<s
 
         // With "no waymarks" chosen, take down our own from the last boss but have nothing to do on the way in.
         var set = Chosen(Here);
+        if (Gone(Here) is { } gone)
+            say($"{gone} is no longer on the wiki, so I am using {set!.Title}. Pick another if you like.");
         if (set is not null || placedHere)
             job = new Job(set, false);
         else

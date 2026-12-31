@@ -81,7 +81,23 @@ public class ParserTests
             old, DateTime.UnixEpoch);
         Assert.Equal(["Bad", "Home", "One", "Two"], read.Pages.Keys.Order());
         Assert.Equal("old", read.Pages["Bad"]);
+        Assert.Equal(1, read.Failed);
         await Assert.ThrowsAsync<HttpRequestException>(() => WikiReader.Read(_ => throw new HttpRequestException(), old, DateTime.UnixEpoch));
+    }
+
+    [Fact]
+    public void The_wiki_is_read_daily_sooner_after_a_failure_and_by_hand_once_a_minute()
+    {
+        var now = DateTime.UnixEpoch.AddDays(100);
+        var whole = new WikiCache { Checked = now.AddHours(-1) };
+        var part = new WikiCache { Checked = now.AddHours(-1), Failed = 1 };
+        Assert.True(WikiTimes.Due(null, default, now));
+        Assert.False(WikiTimes.Due(whole, default, now));
+        Assert.True(WikiTimes.Due(whole, default, now.AddHours(20)));
+        Assert.True(WikiTimes.Due(part, now.AddMinutes(-16), now));
+        Assert.False(WikiTimes.Due(part, now.AddMinutes(-14), now));
+        Assert.False(WikiTimes.MayAsk(now.AddSeconds(-30), now));
+        Assert.True(WikiTimes.MayAsk(now.AddSeconds(-61), now));
     }
 
     [Fact]

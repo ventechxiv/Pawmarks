@@ -64,6 +64,12 @@ internal sealed class MainWindow : Window
         }
 
         Theme.Heading(dutyName(placer.Duty));
+        if (placer.NotAllowed)
+        {
+            Theme.Hint("The game does not allow waymark presets in this duty.");
+            return;
+        }
+
         var spots = placer.Library.For(placer.Duty);
         if (spots.Count == 0)
         {
@@ -178,6 +184,8 @@ internal sealed class MainWindow : Window
         }
 
         var chosen = placer.Chosen(spot);
+        if (placer.Gone(spot) is { } gone)
+            Theme.Hint($"{gone} is no longer on the wiki. Pick another, or keep this one.");
         ImGui.SetNextItemWidth(-1);
         using var combo = ImRaii.Combo($"##{spot.Key}", chosen is null ? Nothing : Label(chosen));
         if (!combo)
@@ -268,11 +276,13 @@ internal sealed class MainWindow : Window
 
         if (changed)
             save();
-        using (ImRaii.Disabled(wiki.Busy))
+        using (ImRaii.Disabled(!wiki.MayAsk))
         {
             if (ImGui.SmallButton("Check the wiki now"))
                 wiki.Refresh();
         }
+
+        Tip("Once a minute at most.");
 
         ImGui.SameLine();
         if (ImGui.SmallButton("What's new"))

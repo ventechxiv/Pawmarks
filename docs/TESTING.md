@@ -1,6 +1,16 @@
 # Pawmarks in-game checks
 
-## 0.2.0.0, not tried yet
+## 0.2.1.0
+
+2026-12-31: 1 and 3 work in game. Not reported: 2.
+
+1. Picks made before the update are still picked.
+2. In a duty where the game allows no presets, the window says so.
+3. Join a group that already has waymarks up: they stay (A19).
+
+## 0.2.0.0
+
+2026-12-31: 1 and 2 work in game. Not reported: 3 to 6.
 
 1. In a duty, move or place some waymarks, type a name and press "Save these". It joins the dropdown and is picked.
 2. Leave and enter again: the saved waymarks go up.

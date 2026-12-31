@@ -128,8 +128,7 @@ public sealed class Plugin : IDalamudPlugin
                 Say("Off. /pawmarks place still works when you want it.");
                 break;
             case "update":
-                wiki.Refresh();
-                Say("Checking the wiki.");
+                Say(wiki.Refresh());
                 break;
             case "changelog":
                 whatsNew.ShowAll();

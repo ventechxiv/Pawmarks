@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Pawmarks.Core;
 
 /// <summary>Every waymark set on the wiki, by duty. Never changed once made; a wiki update makes a new one.</summary>
@@ -36,6 +38,13 @@ public sealed class Library
 
     public IReadOnlyList<Spot> For(ushort duty) => duties.GetValueOrDefault(Shared(duty)) ?? [];
 
+    /// <summary>The arena of this duty that these marks are in, whatever it is called now.</summary>
+    public Spot? At(ushort duty, IReadOnlyList<Vector3?> marks)
+    {
+        var near = For(duty).MinBy(s => s.DistanceTo(marks));
+        return near is not null && near.DistanceTo(marks) < SameArena ? near : null;
+    }
+
     /// <summary>
     /// The same library with your own sets added after the wiki's. The wiki's arenas keep their keys, so nothing chosen before is lost.
     /// </summary>
@@ -57,7 +66,7 @@ public sealed class Library
         return new Library(all);
     }
 
-    private static ushort Shared(ushort duty) => SharedWith.GetValueOrDefault(duty, duty);
+    public static ushort Shared(ushort duty) => SharedWith.GetValueOrDefault(duty, duty);
 
     /// <summary>The choice is remembered by title, so two sets of one duty must not share one.</summary>
     private static List<MarkSet> Named(IEnumerable<MarkSet> sets)

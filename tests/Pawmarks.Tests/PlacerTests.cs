@@ -10,6 +10,7 @@ public class PlacerTests
         public ushort Duty { get; set; }
         public bool WideOpen { get; set; }
         public bool Ready { get; set; } = true;
+        public bool Allowed { get; set; } = true;
         public bool InCombat { get; set; }
         public Vector3 Position { get; set; } = new(100, 0, 100);
         public IReadOnlyList<Vector3?> Marks { get; set; } = new Vector3?[8];
@@ -18,6 +19,7 @@ public class PlacerTests
         public int Calls { get; private set; }
         public bool Enabled { get; set; } = true;
         public Dictionary<string, string> Choices { get; } = [];
+        public List<Pick> Picks { get; } = [];
         public List<OwnSet> Mine { get; } = [];
 
         public Answer Place(MarkSet set)
@@ -60,6 +62,96 @@ public class PlacerTests
     }
 
     private float? A => game.Marks[0]?.X;
+
+    private static Library Wiki(params (string Title, int Duty, float X)[] sets)
+        => new(WikiParser.Sets("P", string.Concat(sets.Select(s => ParserTests.Block(s.Title, ParserTests.Json(s.Duty, s.X))))));
+
+    private void Pick(ushort duty, int set, int spot = 0)
+    {
+        var at = placer.Library.For(duty)[spot];
+        placer.Choose(at, set < 0 ? null : at.Sets[set]);
+    }
+
+    private string? Picked(ushort duty, int spot = 0) => placer.Chosen(placer.Library.For(duty)[spot])?.Title;
+
+    [Fact]
+    public void A_pick_survives_a_new_arena_and_new_names()
+    {
+        Pick(10, 1);
+        Pick(20, -1);
+        placer.Library = Wiki(("First", 10, 100), ("Second", 10, 110), ("Phase 2", 10, 900), ("New name", 20, 100), ("Boss 2", 20, 500));
+        Assert.Equal("Second", Picked(10));
+        Assert.Equal("Phase 2", Picked(10, 1));
+        Assert.Null(Picked(20));
+        Assert.Equal("Boss 2", Picked(20, 1));
+        placer.Library = Wiki(("First", 10, 100), ("Second renamed", 10, 110));
+        Assert.Equal("Second renamed", Picked(10));
+        Assert.Null(placer.Gone(placer.Library.For(10)[0]));
+        placer.Library = Wiki(("First", 10, 100), ("Second", 10, 112));
+        Assert.Equal("Second", Picked(10));
+    }
+
+    [Fact]
+    public void A_saved_set_stays_picked_when_the_wiki_adds_an_arena()
+    {
+        game.Marks = Theirs(120);
+        game.Duty = 10;
+        Run();
+        placer.SaveNow("Mine");
+        placer.Library = Wiki(("Phase 2", 10, 900), ("First", 10, 100));
+        Assert.Equal("Mine", Picked(10, 1));
+        Assert.Equal("Phase 2", Picked(10));
+    }
+
+    [Fact]
+    public void Choices_from_before_are_brought_over_once_the_wiki_is_there()
+    {
+        game.Choices["10"] = "Second";
+        game.Choices["20|Boss 2"] = string.Empty;
+        game.Choices["77"] = "Not on the wiki now";
+        placer.Library = Library.None;
+        Assert.Equal(3, game.Choices.Count);
+        placer.Library = Wiki(("First", 10, 100), ("Second", 10, 110), ("Boss 1", 20, 100), ("Boss 2", 20, 500));
+        Assert.Equal("Second", Picked(10));
+        Assert.Equal("Boss 1", Picked(20));
+        Assert.Null(Picked(20, 1));
+        Assert.Equal(["77"], game.Choices.Keys);
+    }
+
+    [Fact]
+    public void A_wiki_change_during_a_duty_does_not_bring_marks_back()
+    {
+        game.Duty = 20;
+        Run();
+        game.Marks = new Vector3?[8];
+        var calls = game.Calls;
+        placer.Library = Wiki(("Renamed", 20, 100), ("Boss 2", 20, 500));
+        Run();
+        placer.Library = Wiki(("Moved", 20, 200), ("Boss 2", 20, 500));
+        Run();
+        Assert.Equal(calls, game.Calls);
+        game.Position = new(500, 0, 100);
+        Run();
+        Assert.Equal(500, A);
+    }
+
+    [Fact]
+    public void A_duty_without_presets_says_so()
+    {
+        game.Allowed = false;
+        game.Duty = 10;
+        Run();
+        Assert.True(placer.NotAllowed);
+        Assert.Empty(said);
+        placer.ClearNow();
+        Run();
+        placer.PlaceNow();
+        placer.SaveNow("Mine");
+        Assert.Equal(3, said.Count);
+        Assert.All(said, s => Assert.Contains("does not allow", s));
+        Assert.False(placer.Busy);
+        Assert.Equal(0, game.Calls);
+    }
 
     [Fact]
     public void Entering_puts_the_first_set_up_once()
@@ -105,7 +197,7 @@ public class PlacerTests
         placer.Choose(placer.Here!, placer.Here!.Sets[1]);
         Run();
         Assert.Equal(110, A);
-        Assert.Equal("Second", game.Choices["10"]);
+        Assert.Equal("Second", game.Picks.Single().Choice);
     }
 
     [Fact]
@@ -126,12 +218,22 @@ public class PlacerTests
     [Fact]
     public void Choice_is_used_next_time_and_a_vanished_choice_falls_back()
     {
-        game.Choices["10"] = "Second";
+        Pick(10, 1);
         game.Duty = 10;
         Run();
         Assert.Equal(110, A);
-        game.Choices["10"] = "No longer there";
-        Assert.Equal("First", placer.Chosen(placer.Here!)!.Title);
+        game.Duty = 0;
+        Run();
+        game.Marks = new Vector3?[8];
+        placer.Library = Wiki(("First", 10, 100));
+        said.Clear();
+        game.Duty = 10;
+        Run();
+        Assert.Equal(100, A);
+        Assert.Contains(said, s => s.StartsWith("Second is no longer on the wiki"));
+        Assert.Equal("Second", placer.Gone(placer.Here!));
+        placer.Choose(placer.Here!, placer.Here!.Sets[0]);
+        Assert.Null(placer.Gone(placer.Here!));
     }
 
     [Fact]
@@ -304,7 +406,7 @@ public class PlacerTests
     [Fact]
     public void Saving_far_from_the_wikis_arena_keeps_the_choice_made_there()
     {
-        game.Choices["10"] = "Second";
+        Pick(10, 1);
         game.Duty = 10;
         Run();
         game.Position = new(900, 0, 100);
@@ -340,6 +442,8 @@ public class PlacerTests
     {
         game.Mine.Add(new OwnSet { Duty = 10, Name = "Broken", Marks = [null, [1]] });
         game.Mine.Add(new OwnSet { Duty = 10, Name = "Empty", Marks = new float[]?[8] });
+        game.Picks.Add(new Pick { Duty = 10, Choice = "Broken", Marks = [[1]] });
+        Assert.Equal("First", Picked(10));
         placer.Library = Library.None;
         Assert.Empty(placer.Library.For(10));
     }

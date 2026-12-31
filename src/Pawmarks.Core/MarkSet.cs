@@ -20,8 +20,10 @@ public sealed record MarkSet(ushort Duty, string Title, string Notes, string? Pi
     public float DistanceTo(Vector3 point)
         => Marks.Where(m => m is not null).Min(m => Vector3.Distance(m!.Value, point));
 
-    public float DistanceTo(MarkSet other)
-        => Marks.Where(m => m is not null).Min(m => other.DistanceTo(m!.Value));
+    public float DistanceTo(MarkSet other) => DistanceTo(other.Marks);
+
+    public float DistanceTo(IReadOnlyList<Vector3?> marks)
+        => marks.Where(m => m is not null).Min(m => DistanceTo(m!.Value));
 
     /// <summary>Whether the marks on the ground are these. The game keeps thousandths, so allow for rounding.</summary>
     public static bool Same(IReadOnlyList<Vector3?> a, IReadOnlyList<Vector3?> b)
@@ -44,4 +46,6 @@ public sealed record Spot(string Key, IReadOnlyList<MarkSet> Sets)
     public string Name => Sets[0].Title;
 
     public float DistanceTo(Vector3 point) => Sets.Min(s => s.DistanceTo(point));
+
+    public float DistanceTo(IReadOnlyList<Vector3?> marks) => Sets.Min(s => s.DistanceTo(marks));
 }

@@ -1,6 +1,27 @@
 # Pawmarks audit log
 
-## 0.2.0.0 (2026-12-30), saving waymarks from the ground; not tried in game yet
+## Full audit of 0.2.0.0 (2026-12-31); A13 to A18 fixed in 0.2.1.0
+
+Reproduced with the real Core code:
+- A13 A choice is lost when the wiki changes how a fight is laid out (an arena added, or the first set renamed in a duty with
+  several). The wiki's first set then goes up instead of the chosen one, even a saved one, with no message.
+- A14 When that wiki change arrives during a duty, waymarks someone took down can go up again.
+- A15 A page that fails on the first download is missing for up to 20 hours, and the window does not say so.
+- A16 In a duty where the game allows no presets, "Take them down" does nothing, says nothing and stays pending, and saving
+  answers "only inside a duty" although you are in one.
+
+From reading:
+- A17 A chosen set that the wiki removes or renames is replaced by the first set without a message.
+- A18 "Check the wiki now" and `/pawmarks update` can be repeated without a pause, and claim to check while one is running.
+How they were fixed: a pick now keeps the set's marks as well as its name (`Core/Pick.cs`), so its arena and set are found
+again by place. Old choices are brought over once. Failed pages are counted and retried after 15 minutes. "Not allowed
+here" is now separate from "still loading".
+
+Settled:
+- A19 Joining a group with waymarks up was tried in game on 2026-12-31: theirs stayed. The question was whether waymarks already up always reach the plugin within its 1.5 second wait on entering. If they came
+  later, ours would replace them.
+
+## 0.2.0.0 (2026-12-30), saving waymarks from the ground; tried in game 2026-12-31
 
 Handled and tested:
 - A8 A saved set far from the wiki's arena would have changed the keys choices are remembered by. The wiki's keys now stay.

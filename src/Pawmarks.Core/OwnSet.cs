@@ -14,15 +14,14 @@ public sealed class OwnSet
     public float[]?[] Marks { get; set; } = [];
 
     public static OwnSet From(ushort duty, string name, IReadOnlyList<Vector3?> marks)
-        => new() { Duty = duty, Name = name, Marks = [.. marks.Select(m => m is { } at ? new[] { at.X, at.Y, at.Z } : null)] };
+        => new() { Duty = duty, Name = name, Marks = Stored.Pack(marks) };
 
     /// <summary>Null when the settings file holds something that is not a set.</summary>
     public MarkSet? ToSet()
     {
-        if (Marks is null || Marks.Length != MarkSet.Count || string.IsNullOrWhiteSpace(Name) || Marks.Any(m => m is not null && m.Length != 3))
+        if (string.IsNullOrWhiteSpace(Name) || Stored.Unpack(Marks) is not { } marks)
             return null;
-        var marks = Marks.Select(m => m is null ? (Vector3?)null : new Vector3(m[0], m[1], m[2])).ToArray();
-        return MarkSet.Empty(marks) ? null : new MarkSet(Duty, Name, string.Empty, null, string.Empty, marks) { Mine = this };
+        return new MarkSet(Duty, Name, string.Empty, null, string.Empty, marks) { Mine = this };
     }
 
     /// <summary>One line, not too long, and without the "##" that the window would hide.</summary>
